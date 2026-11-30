@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OKBT — Peta Risiko Premis</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+/* ── RESET ── */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+
+body {
+  font-family: 'Segoe UI', Arial, sans-serif;
+  background: #060d1a;
+  color: #eef2ff;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* ── HEADER ── */
+.header {
+  background: linear-gradient(135deg, #0d1d35, #142848);
+  border-bottom: 3px solid #e8a000;
+  padding: 10px 16px;
+  display: flex; align-items: center; gap: 12px;
+  flex-shrink: 0;
+  box-shadow: 0 3px 20px rgba(0,0,0,0.5);
+}
+.hdr-logo { font-size: 26px; }
+.hdr-text { flex: 1; }
+.hdr-agency { font-size: 8px; letter-spacing: 2px; color: #e8a000; text-transform: uppercase; margin-bottom: 3px; }
+.hdr-title { font-size: 15px; font-weight: 700; }
+.hdr-sub { font-size: 10px; color: #7a9abf; margin-top: 2px; }
+.hdr-btns { display: flex; gap: 8px; flex-shrink: 0; }
+.hbtn {
+  height: 36px; border-radius: 7px; border: none;
+  padding: 0 14px; font-size: 12px; font-weight: 700;
+  cursor: pointer; display: flex; align-items: center; gap: 5px;
+}
+.hbtn:active { transform: scale(0.96); opacity: 0.85; }
+.hbtn-gold { background: #e8a000; color: #060d1a; }
+.hbtn-out { background: rgba(255,255,255,0.08); color: #7a9abf; border: 1px solid rgba(255,255,255,0.12); }
+
+/* ── STATS BAR ── */
+.statsbar {
+  background: #0d1d35;
+  border-bottom: 1px solid rgba(255,255,255,0.07);
+  padding: 6px 16px;
+  display: flex; gap: 18px; align-items: center;
+  flex-shrink: 0; flex-wrap: wrap;
+}
+.stat { display: flex; align-items: center; gap: 5px; font-size: 11px; }
+.sdot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.sn { font-weight: 700; font-size: 15px; font-family: monospace; }
+.sl { color: #7a9abf; }
+.supd { margin-left: auto; font-size: 10px; color: #4a6a8f; font-family: monospace; }
+
+/* ── MAIN LAYOUT ── */
+.main {
+  display: flex;
+  flex: 1;
+  min-height: 0; /* critical for flex children with overflow */
+}
+
+/* ── MAP ── */
+.map-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+#map {
+  position: absolute;
+  inset: 0; /* top:0; right:0; bottom:0; left:0 */
+  width: 100%;
+  height: 100%;
+}
+
+/* ── LOADING OVERLAY ── */
+.loading {
+  position: absolute; inset: 0;
+  background: rgba(6,13,26,0.92);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  z-index: 9999; gap: 14px;
+}
+.loading.off { display: none; }
+.spinner {
+  width: 44px; height: 44px;
+  border: 3px solid rgba(255,255,255,0.1);
+  border-top-color: #e8a000;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.lmsg { font-size: 13px; color: #7a9abf; text-align: center; max-width: 280px; line-height: 1.5; }
+.lerr { font-size: 12px; color: #ef9a9a; text-align: center; max-width: 320px; line-height: 1.6; margin-top: 4px; display: none; }
+.lerr.show { display: block; }
+.retry-btn {
+  background: #e8a000; color: #060d1a; border: none;
+  border-radius: 7px; padding: 8px 20px;
+  font-size: 12px; font-weight: 700; cursor: pointer;
+  display: none; margin-top: 4px;
+}
+.retry-btn.show { display: block; }
+
+/* ── SIDEBAR ── */
+.sidebar {
+  width: 285px;
+  background: #0d1d35;
+  border-left: 1px solid rgba(255,255,255,0.07);
+  display: flex; flex-direction: column;
+  flex-shrink: 0;
+  min-height: 0;
+}
+.sb-hdr {
+  padding: 10px 12px;
+  background: #142848;
+  border-bottom: 1px solid rgba(255,255,255,0.07);
+  font-size: 11px; font-weight: 700;
+  color: #e8a000; letter-spacing: 1px; text-transform: uppercase;
+  flex-shrink: 0;
+}
+.sb-filter {
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(255,255,255,0.07);
+  display: flex; gap: 5px; flex-wrap: wrap;
+  flex-shrink: 0;
+}
+.fb {
+  padding: 4px 10px; border-radius: 4px;
+  border: 1px solid rgba(255,255,255,0.1);
+  background: rgba(255,255,255,0.03);
+  color: #7a9abf; font-size: 10px; font-weight: 600; cursor: pointer;
+}
+.fb.on { border-color: transparent; }
+.fb.f-all.on { background: #1a5fb4; color: #fff; }
+.fb.f-ext.on { background: #c62828; color: #fff; }
+.fb.f-oth.on { background: #2e7d32; color: #fff; }
+.sb-search {
+  margin: 8px 10px;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 7px; color: #eef2ff;
+  font-size: 12px; padding: 8px 11px; outline: none;
+  width: calc(100% - 20px);
+  flex-shrink: 0;
+}
+.sb-search:focus { border-color: #e8a000; }
+.sb-search::placeholder { color: #4a6a8f; }
+.sb-list {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+  padding-bottom: 8px;
+}
+.sb-list::-webkit-scrollbar { width: 3px; }
+.sb-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); }
+.card {
+  margin: 5px 8px; padding: 9px 11px; border-radius: 8px;
+  cursor: pointer; border-left: 4px solid transparent;
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.06);
+  transition: background 0.15s;
+}
+.card:hover { background: rgba(255,255,255,0.07); }
+.card.sel { background: rgba(232,160,0,0.1); border-color: rgba(232,160,0,0.3); }
+.card.ext { border-left: 4px solid #c62828; }
+.card.oth { border-left: 4px solid #2e7d32; }
+.cn { font-size: 12px; font-weight: 600; margin-bottom: 3px; line-height: 1.3; }
+.ca { font-size: 10px; color: #7a9abf; margin-bottom: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cr { display: flex; align-items: center; gap: 6px; }
+.rbadge { font-size: 9px; font-weight: 700; padding: 2px 8px; border-radius: 3px; letter-spacing: 0.5px; flex-shrink: 0; }
+.be { background: #c62828; color: #fff; }
+.bo { background: #2e7d32; color: #fff; }
+.cs { font-family: monospace; font-size: 11px; color: #7a9abf; }
+.cd { font-family: monospace; font-size: 9px; color: #4a6a8f; margin-left: auto; }
+.sb-empty { text-align: center; padding: 30px 12px; color: #4a6a8f; font-size: 12px; font-style: italic; }
+.sb-legend {
+  padding: 8px 12px;
+  border-top: 1px solid rgba(255,255,255,0.07);
+  display: flex; gap: 10px; flex-wrap: wrap;
+  flex-shrink: 0;
+}
+.leg { display: flex; align-items: center; gap: 4px; font-size: 9px; color: #7a9abf; }
+.ld { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+
+/* ── LEAFLET POPUP ── */
+.leaflet-popup-content-wrapper {
+  background: #0d1d35; color: #eef2ff;
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 10px;
+  box-shadow: 0 6px 24px rgba(0,0,0,0.6);
+  padding: 0;
+}
+.leaflet-popup-content { margin: 0 !important; padding: 0 !important; }
+.leaflet-popup-tip { background: #0d1d35; }
+.leaflet-popup-close-button { color: #7a9abf !important; top: 8px !important; right: 10px !important; font-size: 18px !important; }
+.pop { padding: 14px 16px; min-width: 220px; }
+.pop-name { font-size: 14px; font-weight: 700; margin-bottom: 3px; line-height: 1.3; }
+.pop-addr { font-size: 11px; color: #7a9abf; margin-bottom: 10px; line-height: 1.4; }
+.pop-skor { font-size: 30px; font-weight: 700; font-family: monospace; line-height: 1; margin-bottom: 4px; }
+.pop-badge { display: inline-block; padding: 3px 12px; border-radius: 4px; font-size: 10px; font-weight: 700; letter-spacing: 1px; margin-bottom: 10px; }
+.pop-info { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.pop-row { display: flex; justify-content: space-between; font-size: 10px; gap: 8px; }
+.pk { color: #7a9abf; flex-shrink: 0; }
+.pv { font-family: monospace; color: #eef2ff; text-align: right; word-break: break-all; }
+.pop-khas { background: rgba(198,40,40,0.2); border: 1px solid rgba(198,40,40,0.4); border-radius: 5px; padding: 6px 9px; font-size: 10px; color: #ef9a9a; margin-bottom: 8px; line-height: 1.4; }
+.pop-maplink { display: block; text-align: center; padding: 7px; background: rgba(26,95,180,0.2); border: 1px solid rgba(26,95,180,0.3); border-radius: 6px; color: #90caf9; font-size: 11px; font-weight: 600; text-decoration: none; }
+.pop-maplink:hover { background: rgba(26,95,180,0.4); }
+
+@media (max-width: 640px) {
+  .sidebar { display: none; }
+  .hdr-sub { display: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="hdr-logo">🗺️</div>
+  <div class="hdr-text">
+    <div class="hdr-agency">⚕ Bahagian Penguatkuasaan Farmasi · KKM</div>
+    <div class="hdr-title">OKBT — Peta Geomapping Risiko Premis</div>
+    <div class="hdr-sub">🔴 Pin Merah = EXTREME &nbsp;|&nbsp; 🟢 Pin Hijau = Lain-lain Risiko &nbsp;|&nbsp; Klik pin untuk maklumat lanjut</div>
+  </div>
+  <div class="hdr-btns">
+    <button class="hbtn hbtn-gold" onclick="loadData()">🔄 Muat Semula</button>
+  </div>
+</div>
+
+<!-- STATS BAR -->
+<div class="statsbar">
+  <div class="stat"><div class="sdot" style="background:#aaa"></div><span class="sn" id="cT">0</span><span class="sl">Premis</span></div>
+  <div class="stat"><div class="sdot" style="background:#c62828"></div><span class="sn" id="cE" style="color:#ef9a9a">0</span><span class="sl">Extreme</span></div>
+  <div class="stat"><div class="sdot" style="background:#e65100"></div><span class="sn" id="cS" style="color:#ffcc80">0</span><span class="sl">Substantial</span></div>
+  <div class="stat"><div class="sdot" style="background:#f57f17"></div><span class="sn" id="cM" style="color:#fff176">0</span><span class="sl">Moderate</span></div>
+  <div class="stat"><div class="sdot" style="background:#2e7d32"></div><span class="sn" id="cN" style="color:#a5d6a7">0</span><span class="sl">Nominal/Low</span></div>
+  <div class="supd" id="upd">—</div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- MAP -->
+  <div class="map-wrap">
+    <div id="map"></div>
+
+    <!-- LOADING -->
+    <div class="loading" id="loading">
+      <div class="spinner"></div>
+      <div class="lmsg" id="lmsg">Memuatkan data dari Google Sheets...</div>
+      <div class="lerr" id="lerr"></div>
+      <button class="retry-btn" id="retryBtn" onclick="loadData()">🔄 Cuba Semula</button>
+    </div>
+  </div>
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sb-hdr">📋 Senarai Premis</div>
+    <div class="sb-filter">
+      <button class="fb f-all on" onclick="applyFilter('ALL',this)">Semua</button>
+      <button class="fb f-ext"    onclick="applyFilter('EXTREME',this)">🔴 Extreme</button>
+      <button class="fb f-oth"    onclick="applyFilter('OTHER',this)">🟢 Lain-lain</button>
+    </div>
+    <input class="sb-search" id="searchBox" placeholder="🔍 Cari nama / alamat / lesen..." oninput="doSearch()">
+    <div class="sb-list" id="sbList"><div class="sb-empty">Memuatkan...</div></div>
+    <div class="sb-legend">
+      <div class="leg"><div class="ld" style="background:#c62828"></div>EXTREME</div>
+      <div class="leg"><div class="ld" style="background:#e65100"></div>SUBSTANTIAL</div>
+      <div class="leg"><div class="ld" style="background:#f57f17"></div>MODERATE</div>
+      <div class="leg"><div class="ld" style="background:#2e7d32"></div>NOMINAL/LOW</div>
+    </div>
+  </div>
+</div>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+// ════════════════════════════════════════
+// CONFIG — Sheet anda (sudah dikonfigurasi)
+// ════════════════════════════════════════
+const SHEET_ID  = '1ITgsrw_mAWy8Dpss_KWh8pvEeGNLFm182ESDskfa5Eg';
+const SHEET_GID = '276247550';
+
+// ════════════════════════════════════════
+// RISK CONFIG
+// ════════════════════════════════════════
+function riskCfg(level) {
+  const L = (level || '').toString().toUpperCase().trim();
+  if (L === 'EXTREME')     return { color:'#c62828', glow:'#ff5252', isExtreme:true,  emoji:'🔴', label:'EXTREME'     };
+  if (L === 'SUBSTANTIAL') return { color:'#e65100', glow:'#ff9100', isExtreme:false, emoji:'🟠', label:'SUBSTANTIAL' };
+  if (L === 'MODERATE')    return { color:'#f57f17', glow:'#ffca28', isExtreme:false, emoji:'🟡', label:'MODERATE'    };
+  if (L === 'NOMINAL')     return { color:'#2e7d32', glow:'#69f0ae', isExtreme:false, emoji:'🟢', label:'NOMINAL'     };
+                           return { color:'#01579b', glow:'#40c4ff', isExtreme:false, emoji:'🔵', label:'LOW'         };
+}
+
+// ════════════════════════════════════════
+// MAP INIT
+// ════════════════════════════════════════
+const myMap = L.map('map', { zoomControl: true }).setView([4.0, 109.0], 6);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© <a href="https://openstreetmap.org">OpenStreetMap</a>',
+  maxZoom: 19
+}).addTo(myMap);
+
+const markerLayer = L.layerGroup().addTo(myMap);
+let allData = [], curFilter = 'ALL', curSearch = '', activeIdx = null;
+
+// ════════════════════════════════════════
+// CUSTOM PIN ICON — Merah (EXTREME) / Hijau (lain)
+// ════════════════════════════════════════
+function makePinIcon(r, skor) {
+  const isExt = r.isExtreme;
+  // Merah untuk EXTREME, Hijau untuk semua yang lain
+  const pinFill  = isExt ? '#c62828' : '#2e7d32';
+  const pinBorder= isExt ? '#ff5252' : '#69f0ae';
+  const sz       = isExt ? 44 : 36;
+  const ht       = sz * 1.35;
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg"
+    width="${sz}" height="${ht}" viewBox="0 0 44 60">
+    <defs>
+      <filter id="f">
+        <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="rgba(0,0,0,0.65)"/>
+      </filter>
+      <radialGradient id="g" cx="38%" cy="28%" r="60%">
+        <stop offset="0%" stop-color="rgba(255,255,255,0.4)"/>
+        <stop offset="100%" stop-color="rgba(0,0,0,0)"/>
+      </radialGradient>
+    </defs>
+    <!-- Pin shape -->
+    <path d="M22 2 C10.5 2 1 11.5 1 23 C1 37 22 58 22 58 C22 58 43 37 43 23 C43 11.5 33.5 2 22 2Z"
+      fill="${pinFill}" stroke="${pinBorder}" stroke-width="2.2" filter="url(#f)"/>
+    <!-- Gloss -->
+    <path d="M22 2 C10.5 2 1 11.5 1 23 C1 37 22 58 22 58 C22 58 43 37 43 23 C43 11.5 33.5 2 22 2Z"
+      fill="url(#g)"/>
+    <!-- Inner circle -->
+    <circle cx="22" cy="22" r="13.5"
+      fill="rgba(0,0,0,0.22)" stroke="rgba(255,255,255,0.22)" stroke-width="1"/>
+    <!-- Level label -->
+    <text x="22" y="17" text-anchor="middle"
+      font-family="Arial Narrow, Arial, sans-serif" font-size="6"
+      font-weight="700" fill="rgba(255,255,255,0.9)" letter-spacing="0.3">
+      ${isExt ? 'EXTREME' : r.label}
+    </text>
+    <!-- Score -->
+    <text x="22" y="29" text-anchor="middle"
+      font-family="Arial, sans-serif"
+      font-size="${String(skor||'').length > 4 ? 9 : 12}"
+      font-weight="bold" fill="white">
+      ${skor || '—'}
+    </text>
+    ${isExt ? `
+    <!-- Alert badge for EXTREME -->
+    <circle cx="35.5" cy="9" r="7.5" fill="#d50000" stroke="white" stroke-width="1.8"/>
+    <text x="35.5" y="13.5" text-anchor="middle"
+      font-family="Arial" font-size="11" font-weight="900" fill="white">!</text>
+    ` : ''}
+  </svg>`;
+
+  return L.divIcon({
+    html:        svg,
+    className:   '',
+    iconSize:    [sz, ht],
+    iconAnchor:  [sz / 2, ht],
+    popupAnchor: [0, -(ht * 0.88)]
+  });
+}
+
+// ════════════════════════════════════════
+// POPUP
+// ════════════════════════════════════════
+function makePopup(d) {
+  const r = riskCfg(d.tahap);
+  return `<div class="pop">
+    <div class="pop-name">${d.nama}</div>
+    <div class="pop-addr">${d.alamat}</div>
+    <div class="pop-skor" style="color:${r.color}">${d.skor}</div>
+    <span class="pop-badge" style="background:${r.color};color:${d.tahap==='MODERATE'?'#111':'#fff'}">${r.emoji} ${r.label}</span>
+    <div class="pop-info">
+      <div class="pop-row"><span class="pk">No. Lesen</span><span class="pv">${d.lesen}</span></div>
+      <div class="pop-row"><span class="pk">Pegawai</span><span class="pv">${d.pegawai}</span></div>
+      <div class="pop-row"><span class="pk">Tarikh</span><span class="pv">${d.tarikh}</span></div>
+      <div class="pop-row"><span class="pk">GPS</span><span class="pv">${parseFloat(d.lat).toFixed(5)}, ${parseFloat(d.lng).toFixed(5)}</span></div>
+    </div>
+    ${d.khas ? `<div class="pop-khas">⚡ Anomali Khas:<br>${d.khas}</div>` : ''}
+    ${d.mapsUrl ? `<a href="${d.mapsUrl}" target="_blank" class="pop-maplink">📍 Buka di Google Maps ↗</a>` : ''}
+  </div>`;
+}
+
+// ════════════════════════════════════════
+// LOAD DATA — Google Visualization API
+// (berfungsi tanpa CORS, tanpa perlu API key)
+// ════════════════════════════════════════
+function loadData() {
+  showLoad('Memuatkan data dari Google Sheets...');
+  hideErr();
+
+  // Remove old script tag if exists
+  const old = document.getElementById('gvizScript');
+  if (old) old.remove();
+
+  // Callback name
+  window._gvizCallback = function(resp) {
+    try {
+      // Parse Google Visualization JSON response
+      // Format: google.visualization.Query.setResponse({...})
+      // But with tqx=out:json it returns raw JSON wrapped in callback
+      const json = typeof resp === 'string'
+        ? JSON.parse(resp.replace(/^.*?\(/, '').replace(/\);?\s*$/, ''))
+        : resp;
+
+      const table = json.table;
+      if (!table || !table.rows) {
+        showErr('Sheet kosong atau format tidak dikenali. Pastikan sheet telah di-Publish sebagai CSV dan tab "Data OKBT" wujud.');
+        return;
+      }
+
+      // Map column index dari header
+      const cols = {};
+      table.cols.forEach((c, i) => {
+        const lbl = (c.label || '').toLowerCase().replace(/\s+/g,'');
+        cols[lbl] = i;
+        cols[i]   = i; // fallback by index
+      });
+
+      // Helper to get cell value
+      function val(row, name, fallbackIdx) {
+        const idx = cols[name] !== undefined ? cols[name] : fallbackIdx;
+        const cell = row.c[idx];
+        return cell && cell.v !== null && cell.v !== undefined ? String(cell.v) : '';
+      }
+
+      const rows = table.rows;
+      processData(rows, val, cols);
+
+    } catch(e) {
+      showErr('Ralat memproses data: ' + e.message);
+    }
+  };
+
+  // Build URL — tqx=out:json returns JSON with callback
+  const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&gid=${SHEET_GID}&_=${Date.now()}`;
+
+  // Inject as script tag to bypass CORS completely
+  const script = document.createElement('script');
+  script.id  = 'gvizScript';
+  script.src = url;
+  script.onerror = function() {
+    showErr('Tidak dapat sambung ke Google Sheets. Periksa:\n1. Sheet telah di-Publish (File → Share → Publish to web)\n2. Sambungan internet anda aktif');
+  };
+  document.head.appendChild(script);
+
+  // Timeout fallback
+  setTimeout(() => {
+    if (document.getElementById('loading') &&
+        !document.getElementById('loading').classList.contains('off')) {
+      showErr('Masa sambungan tamat. Cuba semula atau semak sambungan internet.');
+    }
+  }, 15000);
+}
+
+// ════════════════════════════════════════
+// PROCESS DATA
+// ════════════════════════════════════════
+function processData(rows, val, cols) {
+  markerLayer.clearLayers();
+  allData = [];
+  const cnt = { T:0, E:0, S:0, M:0, N:0 };
+  const bounds = [];
+
+  // Determine column positions by header name
+  // Apps Script writes: Masa Submit(0), Tarikh(1), Masa(2), Pegawai(3),
+  // Nama Premis(4), Alamat(5), Lesen(6), Sejarah(7),
+  // Latitud(8), Longitud(9), Accuracy(10), Maps URL(11),
+  // Bil Anomali(12), Skor Tertimbang(13), Skor Pegawai(14),
+  // Skor Risiko(15), Tahap Risiko(16), Bil Khas(17),
+  // Anomali Khas(18), Cadangan(19)
+
+  rows.forEach((row, i) => {
+    if (!row.c) return;
+
+    // Try named columns first, then positional fallback
+    const c = row.c;
+    function g(idx) {
+      const cell = c[idx];
+      return (cell && cell.v !== null && cell.v !== undefined) ? String(cell.v).trim() : '';
+    }
+
+    const lat    = parseFloat(g(8));   // Latitud
+    const lng    = parseFloat(g(9));   // Longitud
+    if (isNaN(lat) || isNaN(lng) || Math.abs(lat) < 0.001 || Math.abs(lng) < 0.001) return;
+
+    const nama    = g(4)  || '—';
+    const alamat  = g(5)  || '—';
+    const lesen   = g(6)  || '—';
+    const pegawai = g(3)  || '—';
+    const tarikh  = g(1)  || '—';
+    const skor    = g(15) || '—';
+    const tahap   = (g(16) || 'LOW').toUpperCase().trim();
+    const khas    = g(18) || '';
+    const mapsUrl = g(11) || '';
+
+    const d = { lat, lng, nama, alamat, lesen, pegawai, tarikh, skor, tahap, khas, mapsUrl, idx: i };
+    allData.push(d);
+    bounds.push([lat, lng]);
+
+    cnt.T++;
+    if (tahap === 'EXTREME')     cnt.E++;
+    else if (tahap === 'SUBSTANTIAL') cnt.S++;
+    else if (tahap === 'MODERATE')    cnt.M++;
+    else                              cnt.N++;
+
+    const r  = riskCfg(tahap);
+    const mk = L.marker([lat, lng], {
+      icon: makePinIcon(r, skor),
+      zIndexOffset: r.isExtreme ? 1000 : 0
+    }).addTo(markerLayer);
+
+    mk.bindPopup(makePopup(d), { maxWidth: 280 });
+    mk.on('click', () => selectCard(i));
+    d.marker = mk;
+  });
+
+  // Update stats
+  document.getElementById('cT').textContent = cnt.T;
+  document.getElementById('cE').textContent = cnt.E;
+  document.getElementById('cS').textContent = cnt.S;
+  document.getElementById('cM').textContent = cnt.M;
+  document.getElementById('cN').textContent = cnt.N;
+  document.getElementById('upd').textContent = 'Dikemaskini: ' + new Date().toLocaleTimeString('ms-MY');
+
+  // Fit map
+  if (bounds.length > 0) {
+    myMap.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
+  }
+
+  hideLoad();
+  renderList();
+
+  if (cnt.T === 0) {
+    showErr('Tiada koordinat GPS dijumpai dalam sheet. Pastikan lajur Latitud & Longitud ada data.');
+  }
+}
+
+// ════════════════════════════════════════
+// SIDEBAR LIST
+// ════════════════════════════════════════
+function renderList() {
+  const q = curSearch.toLowerCase();
+  let list = allData.filter(d => {
+    if (curFilter === 'EXTREME' && d.tahap !== 'EXTREME') return false;
+    if (curFilter === 'OTHER'   && d.tahap === 'EXTREME') return false;
+    if (q && !d.nama.toLowerCase().includes(q) &&
+             !d.alamat.toLowerCase().includes(q) &&
+             !d.lesen.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  // Sort: EXTREME first, then by score descending
+  list.sort((a, b) => {
+    if (a.tahap === 'EXTREME' && b.tahap !== 'EXTREME') return -1;
+    if (b.tahap === 'EXTREME' && a.tahap !== 'EXTREME') return 1;
+    return (parseFloat(b.skor) || 0) - (parseFloat(a.skor) || 0);
+  });
+
+  const el = document.getElementById('sbList');
+  if (!list.length) {
+    el.innerHTML = '<div class="sb-empty">Tiada premis ditemui</div>';
+    return;
+  }
+
+  const r_map = {};
+  el.innerHTML = list.map(d => {
+    const r   = riskCfg(d.tahap);
+    const ext = d.tahap === 'EXTREME';
+    return `<div class="card ${ext ? 'ext' : 'oth'}${d.idx === activeIdx ? ' sel' : ''}"
+      id="card-${d.idx}" onclick="flyTo(${d.idx})">
+      <div class="cn">${d.nama}</div>
+      <div class="ca">${d.alamat}</div>
+      <div class="cr">
+        <span class="rbadge ${ext ? 'be' : 'bo'}">${r.emoji} ${r.label}</span>
+        <span class="cs">Skor: ${d.skor}</span>
+        <span class="cd">${d.tarikh}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function flyTo(idx) {
+  const d = allData.find(x => x.idx === idx);
+  if (!d) return;
+  myMap.flyTo([d.lat, d.lng], 17, { animate: true, duration: 1.2 });
+  setTimeout(() => { if (d.marker) d.marker.openPopup(); }, 900);
+  selectCard(idx);
+}
+
+function selectCard(idx) {
+  const prev = document.getElementById('card-' + activeIdx);
+  if (prev) prev.classList.remove('sel');
+  activeIdx = idx;
+  const cur = document.getElementById('card-' + idx);
+  if (cur) { cur.classList.add('sel'); cur.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+}
+
+function applyFilter(f, btn) {
+  curFilter = f;
+  document.querySelectorAll('.fb').forEach(b => b.classList.remove('on'));
+  btn.classList.add('on');
+  allData.forEach(d => {
+    const show = f === 'ALL'
+      || (f === 'EXTREME' && d.tahap === 'EXTREME')
+      || (f === 'OTHER'   && d.tahap !== 'EXTREME');
+    if (d.marker) {
+      if (show) markerLayer.addLayer(d.marker);
+      else      markerLayer.removeLayer(d.marker);
+    }
+  });
+  renderList();
+}
+
+function doSearch() {
+  curSearch = document.getElementById('searchBox').value;
+  renderList();
+}
+
+// ════════════════════════════════════════
+// UI HELPERS
+// ════════════════════════════════════════
+function showLoad(msg) {
+  document.getElementById('lmsg').textContent = msg;
+  document.getElementById('loading').classList.remove('off');
+  document.getElementById('lerr').classList.remove('show');
+  document.getElementById('retryBtn').classList.remove('show');
+}
+function hideLoad() {
+  document.getElementById('loading').classList.add('off');
+}
+function showErr(msg) {
+  document.getElementById('lmsg').textContent = '';
+  document.getElementById('lerr').textContent = msg;
+  document.getElementById('lerr').classList.add('show');
+  document.getElementById('retryBtn').classList.add('show');
+  document.getElementById('loading').classList.remove('off');
+  // Hide spinner
+  const sp = document.querySelector('.spinner');
+  if (sp) sp.style.display = 'none';
+}
+function hideErr() {
+  document.getElementById('lerr').classList.remove('show');
+  document.getElementById('retryBtn').classList.remove('show');
+  const sp = document.querySelector('.spinner');
+  if (sp) sp.style.display = 'block';
+}
+
+// ════════════════════════════════════════
+// The gviz API calls our callback automatically
+// We need to set it up before the script loads
+// ════════════════════════════════════════
+window.google = window.google || {};
+window.google.visualization = window.google.visualization || {};
+window.google.visualization.Query = window.google.visualization.Query || {};
+window.google.visualization.Query.setResponse = function(resp) {
+  window._gvizCallback(resp);
+};
+
+// ════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════
+loadData();
+setInterval(loadData, 5 * 60 * 1000); // auto-refresh every 5 min
+</script>
+</body>
+</html>
